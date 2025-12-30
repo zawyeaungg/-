@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Attendance Pro</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f0f2f5; padding: 20px; }
+        .container { max-width: 900px; margin: auto; }
+        .input-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+        button { padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-add { background-color: #28a745; color: white; margin-top: 20px; }
+        
+        .filter-section { background: #fff; padding: 15px; border-radius: 12px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #007bff; color: white; }
+        .grade-badge { padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+        .btn-edit { background: #ffc107; color: black; margin-right: 5px; }
+        .btn-delete { background: #dc3545; color: white; }
+        
+        /* Grade Colors */
+        .A { background: #d4edda; color: #155724; }
+        .B { background: #d1ecf1; color: #0c5460; }
+        .C { background: #fff3cd; color: #856404; }
+        .D { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align: center;">Attendance Management System</h2>
+
+    <div class="input-card">
+        <div class="input-group">
+            <label>နေ့စွဲ</label>
+            <input type="date" id="date">
+        </div>
+        <div class="input-group">
+            <label>ကျောင်းသားအမည်</label>
+            <input type="text" id="studentName" placeholder="အမည်">
+        </div>
+        <div class="input-group">
+            <label>စုစုပေါင်းရက်</label>
+            <input type="number" id="totalDays">
+        </div>
+        <div class="input-group">
+            <label>တက်ရက်</label>
+            <input type="number" id="presentDays">
+        </div>
+        <button class="btn-add" id="saveBtn" onclick="saveData()">စာရင်းသွင်းမည်</button>
+    </div>
+
+    <div class="filter-section">
+        <label>လအလိုက် စစ်ထုတ်ရန်:</label>
+        <input type="month" id="monthFilter" onchange="displayData()">
+        <button onclick="resetFilter()" style="background:#6c757d; color:white;">အားလုံးပြရန်</button>
+    </div>
+
+    <table id="recordTable">
+        <thead>
+            <tr>
+                <th>နေ့စွဲ</th>
+                <th>အမည်</th>
+                <th>ရာခိုင်နှုန်း</th>
+                <th>အဆင့်</th>
+                <th>လုပ်ဆောင်ချက်</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+</div>
+
+<script>
+    let records = JSON.parse(localStorage.getItem('studentRecords')) || [];
+    let editIndex = -1;
+
+    // ယနေ့ရက်စွဲကို Default ထည့်ပေးခြင်း
+    document.getElementById('date').valueAsDate = new Date();
+
+    function saveData() {
+        const date = document.getElementById('date').value;
+        const name = document.getElementById('studentName').value;
+        const total = parseFloat(document.getElementById('totalDays').value);
+        const present = parseFloat(document.getElementById('presentDays').value);
+
+        if (!date || !name || !total || !present) return alert("အချက်အလက် အပြည့်အစုံဖြည့်ပါ");
+        if (present > total) return alert("တက်ရက် ပိုများနေပါသည်");
+
+        const percentage = ((present / total) * 100).toFixed(1);
+        let grade = (percentage >= 80) ? 'A' : (percentage >= 60) ? 'B' : (percentage >= 40) ? 'C' : 'D';
+
+        const record = { date, name, total, present, percentage, grade };
+
+        if (editIndex === -1) {
+            records.push(record);
+        } else {
+            records[editIndex] = record;
+            editIndex = -1;
+            document.getElementById('saveBtn').innerText = "စာရင်းသွင်းမည်";
+            document.getElementById('saveBtn').style.backgroundColor = "#28a745";
+        }
+
+        localStorage.setItem('studentRecords', JSON.stringify(records));
+        clearInputs();
+        displayData();
+    }
+
+    function displayData() {
+        const filter = document.getElementById('monthFilter').value;
+        const tableBody = document.getElementById('tableBody');
+        tableBody.innerHTML = "";
+
+        records.forEach((row, index) => {
+            if (filter && !row.date.startsWith(filter)) return;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${row.date}</td>
+                <td>${row.name}</td>
+                <td>${row.percentage}%</td>
+                <td><span class="grade-badge ${row.grade}">${row.grade}</span></td>
+                <td>
+                    <button class="btn-edit" onclick="editRecord(${index})">ပြင်ရန်</button>
+                    <button class="btn-delete" onclick="deleteRecord(${index})">ဖျက်ရန်</button>
+                </td>
+            `;
+            tableBody.appendChild(tr);
+        });
+    }
+
+    function editRecord(index) {
+        const r = records[index];
+        document.getElementById('date').value = r.date;
+        document.getElementById('studentName').value = r.name;
+        document.getElementById('totalDays').value = r.total;
+        document.getElementById('presentDays').value = r.present;
+        
+        editIndex = index;
+        document.getElementById('saveBtn').innerText = "ပြင်ဆင်မှုကို သိမ်းမည်";
+        document.getElementById('saveBtn').style.backgroundColor = "#ffc107";
+    }
+
+    function deleteRecord(index) {
+        if (confirm("ဖျက်မှာ သေချာပါသလား?")) {
+            records.splice(index, 1);
+            localStorage.setItem('studentRecords', JSON.stringify(records));
+            displayData();
+        }
+    }
+
+    function clearInputs() {
+        document.getElementById('studentName').value = "";
+        document.getElementById('totalDays').value = "";
+        document.getElementById('presentDays').value = "";
+        document.getElementById('date').valueAsDate = new Date();
+    }
+
+    function resetFilter() {
+        document.getElementById('monthFilter').value = "";
+        displayData();
+    }
+
+    displayData(); // စတင်ဖွင့်ချိန်တွင် ဒေတာများပြရန်
+</script>
+
+</body>
+</html>
